@@ -50,7 +50,6 @@ final class text_filter_test extends \advanced_testcase {
      */
     private function call_protected(text_filter $filter, string $method, array $args = []) {
         $reflection = new \ReflectionMethod($filter, $method);
-        $reflection->setAccessible(true);
         return $reflection->invokeArgs($filter, $args);
     }
 
@@ -63,11 +62,9 @@ final class text_filter_test extends \advanced_testcase {
      */
     private function queued_amd_modules(text_filter $filter): string {
         $pagereflection = new \ReflectionProperty($filter, 'page');
-        $pagereflection->setAccessible(true);
         $page = $pagereflection->getValue($filter);
 
         $codereflection = new \ReflectionProperty($page->requires, 'amdjscode');
-        $codereflection->setAccessible(true);
         return implode("\n", $codereflection->getValue($page->requires));
     }
 
