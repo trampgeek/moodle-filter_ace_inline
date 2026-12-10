@@ -45,6 +45,32 @@ const LEGACY_MARKER_CLASSES = ['ace-highlight-code', 'ace-interactive-code'];
 const MODELIST_TIMEOUT = 2000;
 const MODELIST_POLL_INTERVAL = 50;
 
+// Moodle 5.1 renders a Markdown fence as <pre class="language-python3"><code>, where earlier
+// releases produced <pre><code class="python3">: markdown_to_html() now sets
+// code_class_prefix = 'language-' and code_attr_on_pre = true (lib/weblib.php) so that
+// filter_codehighlighter's Prism.js recognises the markup. The prefix is Prism's convention and
+// not part of the language name, so it is stripped before the class is read as a
+// "language[:option:value...]" specifier. Without this, simplified mode on 5.1+ asks for a
+// language called 'language-python3', finds none, and leaves every Markdown-fenced block
+// unhighlighted -- which is the whole of what broke 31 Behat scenarios on the 5.1 matrix row
+// while 5.0 and 4.x passed.
+const MARKDOWN_LANGUAGE_PREFIX = 'language-';
+
+/**
+ * This element's class, as the colon-separated specifier tokens Simplified Mode reads.
+ *
+ * Only ever called where the element has exactly one class, which the callers establish.
+ * @param {HTMLElement} element The <pre> or <code> element being read.
+ * @return {string[]} The tokens, the first being the language name.
+ */
+const simplifiedClassTokens = (element) => {
+    const tokens = element.classList[0].split(':');
+    if (tokens[0].toLowerCase().startsWith(MARKDOWN_LANGUAGE_PREFIX)) {
+        tokens[0] = tokens[0].slice(MARKDOWN_LANGUAGE_PREFIX.length);
+    }
+    return tokens;
+};
+
 /**
  * True if this element carries an explicit ace-inline marker: a data-ace-*-code attribute or
  * one of the legacy opt-in classes.
@@ -101,7 +127,7 @@ const isSimplifiedClassMode = (element, config, languages) =>
     Number(config.simplified_mode) === SIMPLIFIED_MODE_ENABLED &&
         element.classList.length === 1 && !hasExplicitMarker(element) &&
         hasPreCodePair(element) &&
-        languages.has(element.classList[0].split(':')[0].toLowerCase());
+        languages.has(simplifiedClassTokens(element)[0].toLowerCase());
 
 const ACE_DARK_THEME = 'ace/theme/tomorrow_night';
 const ACE_LIGHT_THEME = 'ace/theme/textmate';
@@ -182,7 +208,7 @@ const isInteractiveElement = (element, config, languages) =>
     element.classList.contains('ace-interactive-code') ||
     element.hasAttribute('data-ace-interactive-code') ||
     (isSimplifiedClassMode(element, config, languages) &&
-        element.classList[0].split(':').includes('interactive'));
+        simplifiedClassTokens(element).includes('interactive'));
 
 /**
  * True if element carries an ace-highlight-code marker: the legacy class/attribute, or a
@@ -212,7 +238,7 @@ const isHighlightElement = (element, config, languages) =>
 const processAceElement = (element, targetPre, isInteractive, config, languages) => {
     const uiParams = new UiParameters(element);
     if (isSimplifiedClassMode(element, config, languages)) {
-        uiParams.extractSimplifiedClassModeParameters(isInteractive, config, element.classList[0].split(":"));
+        uiParams.extractSimplifiedClassModeParameters(isInteractive, config, simplifiedClassTokens(element));
     } else {
         uiParams.extractUiParameters(isInteractive, config);
     }
