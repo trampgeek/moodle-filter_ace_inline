@@ -13,3 +13,4 @@ tests/qbank/*_question_manifest.json
 tests/qbank/manifest_backups/
 tests/quizzes/*_question_manifest.json
 tests/quizzes/manifest_backups/
+.claude/
